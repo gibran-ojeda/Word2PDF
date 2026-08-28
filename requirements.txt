@@ -1,0 +1,19 @@
+# Dependencias de ejecución de word2pdf.py.
+#
+# El script no necesita ninguna para lo básico: con el motor LibreOffice y sin
+# banderas corre solo con la biblioteca estándar. Cada paquete habilita algo:
+#
+#   pikepdf + pillow   --verificar, y la restauración de las imágenes que Word
+#                      degrada al exportar (restaurar_imagenes.py)
+#   numpy              el emparejamiento por contenido de esa restauración; sin
+#                      numpy hay un respaldo en Python puro, correcto pero
+#                      tan lento que no vale la pena en documentos grandes
+#   pywin32            el motor Word (--engine word), solo Windows
+#
+# Probado con: pikepdf 10.12.0, pillow 12.3.0, numpy 2.5.0, pywin32 312,
+# sobre Python 3.14.0 en Windows 11.
+
+pikepdf>=8.0
+pillow>=10.0
+numpy>=1.24
+pywin32>=306; sys_platform == "win32"

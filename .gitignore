@@ -9,3 +9,7 @@ dist/
 
 # Documentos de prueba: pesan cientos de MB, no deben entrar al repo.
 word-test/
+
+# Entorno virtual (se recrea con: py -3 -m venv .venv)
+.venv/
+venv/

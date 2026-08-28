@@ -20,12 +20,24 @@ segundos después de terminar.
 
 Motores
     libreoffice  (por omisión)  multiplataforma, no necesita Word instalado
-    word         solo Windows, usa Word vía COM (requiere: pip install pywin32)
+    word         solo Windows, vía COM; pagina exactamente como Word, pero
+                 degrada las imágenes al exportar (ver abajo)
+
+Restauración de imágenes
+    Word remuestrea a 220 ppp y recomprime a JPEG, y no hay forma de impedirlo
+    desde automatización. Por eso, con ese motor, al terminar cada documento
+    restaurar_imagenes.py le devuelve al PDF los píxeles originales del .docx.
+    Se desactiva con --sin-restaurar.
 
 Verificación
     --verificar  revisa el PDF resultante y avisa si alguna imagen quedó en
                  JPEG o con menos píxeles de los que tenía en el .docx.
-                 Requiere: pip install pikepdf   (y pillow para el cotejo)
+
+Dependencias
+    pip install -r requirements.txt     (pikepdf, pillow, numpy, pywin32)
+    Sin ellas el motor LibreOffice sigue funcionando con la biblioteca
+    estándar; lo que no corre es --verificar, la restauración y el motor Word.
+    Ver README.md.
 """
 
 from __future__ import annotations

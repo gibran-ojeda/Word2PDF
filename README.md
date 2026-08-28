@@ -58,49 +58,59 @@ Para reconstruirlo después de tocar `word2pdf.py`:
 construir_exe.bat
 ```
 
-## Requisitos
+## Instalación
 
-Solo si vas a correr el `.py` o a reconstruir el `.exe`:
+Para *usar* el `.exe` no hay nada que instalar. Esto es para correr el `.py` o
+reconstruir el binario.
 
-- **Python 3.9+**
-- **LibreOffice** instalado (https://www.libreoffice.org) — es el motor por
-  omisión y no necesita Word.
-- Opcionales:
-  - `pip install pikepdf pillow` → habilita `--verificar`
-  - `pip install pywin32` → habilita `--engine word` (solo Windows)
+Hace falta **uno de los dos motores de conversión**: [LibreOffice](https://www.libreoffice.org)
+(multiplataforma, no necesita Word) o **Microsoft Word** (solo Windows). Si están
+los dos, se usa LibreOffice, que exporta sin pérdida de entrada.
 
-## Cómo se salvan las imágenes con el motor Word
+Y **Python 3.10 o más nuevo** (probado en 3.14). En un entorno virtual:
 
-Sin LibreOffice instalado, tanto el script como el `.exe` usan Word. Y Word, al
-exportar a PDF, **siempre** remuestrea las imágenes a 220 ppp y las recomprime a
-JPEG: no hay forma de impedirlo, su modelo de objetos no expone ni una opción de
-compresión de imágenes (solo `PictureEditor` y `PictureWrapType`). El
-`OptimizeFor:=wdExportOptimizeForPrint` que usa el script ayuda, pero no evita
-el remuestreo.
+```bat
+git clone https://github.com/gibran-ojeda/Word2PDF.git
+cd Word2PDF
+py -3 -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
 
-Así que el daño se repara después. Terminada la exportación, `restaurar_imagenes.py`
-abre el PDF, empareja cada imagen con la del `.docx` que le corresponde y
-reescribe el flujo con los píxeles originales. La imagen se dibuja en el mismo
-rectángulo de la página, así que cambiarle el tamaño en píxeles no mueve nada
-del documento: solo sube la resolución.
+En Linux o macOS, las dos últimas líneas son
+`python3 -m venv .venv && source .venv/bin/activate` y el mismo `pip install`.
 
-Dos decisiones que lo hacen confiable:
+Con eso ya corre:
 
-- **El emparejamiento es por contenido, no por orden.** Una huella de 32x32
-  preselecciona candidatos y una comparación de 256x256 confirma. En el
-  documento de prueba, la pareja correcta quedó a distancia 0.20 de mediana
-  (máximo 3.57) contra 7.16 de la segunda opción. Poner una captura donde no va
-  sería peor que dejarla pixeleada: **ante la duda no se reemplaza** y se
-  reporta en la línea de resultado.
-- **Cuando el original es un PNG sin entrelazar, sus bytes se copian tal cual.**
-  El IDAT de un PNG ya es exactamente lo que el PDF llama Flate con predictor 15,
-  así que no se decodifica ni se recomprime: los píxeles del PDF son bit a bit
-  los del Word. Verificado con `--verificar`, que reporta distancia 0.000 contra
-  el `.docx`.
+```bat
+python word2pdf.py "C:\ruta\a\la\carpeta" --verificar
+```
 
-Cuesta alrededor de medio minuto por cada 300 imágenes. Con `--sin-restaurar` se
-omite, y con LibreOffice instalado ni siquiera corre: ese motor ya exporta sin
-pérdida de entrada.
+Para construir el `.exe` no hace falta preparar nada a mano: `construir_exe.bat`
+crea el venv si no existe, instala `requirements-dev.txt` dentro y compila.
+
+### Qué habilita cada dependencia
+
+El script en su forma más simple —motor LibreOffice, sin banderas— corre **solo
+con la biblioteca estándar**. Lo demás es opcional en el sentido estricto, pero
+en Windows con Word lo vas a querer todo:
+
+| Paquete | Habilita | Si falta |
+|---|---|---|
+| `pikepdf` + `pillow` | `--verificar` y la restauración de imágenes | se omiten, avisando en la salida |
+| `numpy` | el emparejamiento por contenido al restaurar | hay respaldo en Python puro, mucho más lento |
+| `pywin32` | el motor Word (`--engine word`) | solo queda LibreOffice |
+| `pyinstaller` (dev) | construir `dist\word2pdf.exe` | — |
+
+## Archivos del repo
+
+| Archivo | Qué es |
+|---|---|
+| `word2pdf.py` | el programa: recorre la carpeta, llama al motor y reporta |
+| `restaurar_imagenes.py` | devuelve al PDF las imágenes que Word degradó (ver más abajo) |
+| `construir_exe.bat` | crea el venv si falta y compila `dist\word2pdf.exe` |
+| `requirements.txt` | dependencias de ejecución |
+| `requirements-dev.txt` | lo anterior más PyInstaller, para construir |
 
 ## Uso
 
@@ -140,6 +150,39 @@ OK Evidencia.docx  ->  Evidencia.pdf  (293.0 MB)
 Distingue entre una imagen que **el script** recomprimió (eso sería un fallo) y
 una que **ya venía en JPEG dentro del Word** —el logo del encabezado, por
 ejemplo—, donde volverla PNG no recuperaría nada.
+
+## Cómo se salvan las imágenes con el motor Word
+
+Sin LibreOffice instalado, tanto el script como el `.exe` usan Word. Y Word, al
+exportar a PDF, **siempre** remuestrea las imágenes a 220 ppp y las recomprime a
+JPEG: no hay forma de impedirlo, su modelo de objetos no expone ni una opción de
+compresión de imágenes (solo `PictureEditor` y `PictureWrapType`). El
+`OptimizeFor:=wdExportOptimizeForPrint` que usa el script ayuda, pero no evita
+el remuestreo.
+
+Así que el daño se repara después. Terminada la exportación, `restaurar_imagenes.py`
+abre el PDF, empareja cada imagen con la del `.docx` que le corresponde y
+reescribe el flujo con los píxeles originales. La imagen se dibuja en el mismo
+rectángulo de la página, así que cambiarle el tamaño en píxeles no mueve nada
+del documento: solo sube la resolución.
+
+Dos decisiones que lo hacen confiable:
+
+- **El emparejamiento es por contenido, no por orden.** Una huella de 32x32
+  preselecciona candidatos y una comparación de 256x256 confirma. En el
+  documento de prueba, la pareja correcta quedó a distancia 0.20 de mediana
+  (máximo 3.57) contra 7.16 de la segunda opción. Poner una captura donde no va
+  sería peor que dejarla pixeleada: **ante la duda no se reemplaza** y se
+  reporta en la línea de resultado.
+- **Cuando el original es un PNG sin entrelazar, sus bytes se copian tal cual.**
+  El IDAT de un PNG ya es exactamente lo que el PDF llama Flate con predictor 15,
+  así que no se decodifica ni se recomprime: los píxeles del PDF son bit a bit
+  los del Word. Verificado con `--verificar`, que reporta distancia 0.000 contra
+  el `.docx`.
+
+Cuesta alrededor de medio minuto por cada 300 imágenes. Con `--sin-restaurar` se
+omite, y con LibreOffice instalado ni siquiera corre: ese motor ya exporta sin
+pérdida de entrada.
 
 ## Notas
 

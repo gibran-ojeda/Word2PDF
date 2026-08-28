@@ -1,0 +1,8 @@
+# Lo necesario para construir dist\word2pdf.exe, además de lo de ejecución.
+# Es lo que instala construir_exe.bat en el venv.
+#
+# Probado con PyInstaller 6.22.2.
+
+-r requirements.txt
+
+pyinstaller>=6.10
