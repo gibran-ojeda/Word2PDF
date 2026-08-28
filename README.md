@@ -38,6 +38,10 @@ funcionan tal cual, en cualquier Windows.
 El binario no se versiona aquí (pesa ~38 MB): se genera con `construir_exe.bat`,
 o se descarga de la sección *Releases*.
 
+Va sin firmar, así que la primera vez Windows SmartScreen avisa
+("Windows protegió tu PC"): *Más información* → *Ejecutar de todas formas*. Es
+lo normal con cualquier ejecutable de PyInstaller sin certificado de firma.
+
 **Doble clic** → abre una consola, pregunta la carpeta con el explorador de
 Windows, pregunta si incluir subcarpetas y si verificar la calidad, va
 informando documento por documento (con los segundos que lleva cada uno) y la
@@ -183,6 +187,33 @@ Dos decisiones que lo hacen confiable:
 Cuesta alrededor de medio minuto por cada 300 imágenes. Con `--sin-restaurar` se
 omite, y con LibreOffice instalado ni siquiera corre: ese motor ya exporta sin
 pérdida de entrada.
+
+## Publicar una versión
+
+El `.exe` no se versiona en el repo: se publica como adjunto de un *release*.
+Basta con empujar una etiqueta —
+[`.github/workflows/release.yml`](.github/workflows/release.yml) construye el
+binario en un Windows limpio a partir del código etiquetado y lo adjunta solo:
+
+```bat
+git tag -a v1.0.0 -m "Primera version publica"
+git push origin v1.0.0
+```
+
+El avance se sigue en la pestaña *Actions*; al terminar, el release queda en
+*Releases* con `word2pdf.exe` listo para descargar.
+
+Se construye en el runner y no en la máquina de quien publica por una razón:
+así lo que la gente descarga corresponde exactamente a ese tag, sin depender de
+qué tenía instalado nadie en su laptop. El flujo reutiliza `construir_exe.bat`,
+de modo que la receta de compilación es la misma en local y en CI.
+
+A mano, con un binario ya construido, es esto:
+
+```bat
+gh auth login
+gh release create v1.0.0 dist\word2pdf.exe --title v1.0.0 --generate-notes
+```
 
 ## Notas
 

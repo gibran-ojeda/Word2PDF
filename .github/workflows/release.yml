@@ -1,0 +1,51 @@
+# Publica un release con el .exe cada vez que se empuja una etiqueta vX.Y.Z.
+#
+# El binario se construye aquí, en un Windows limpio y a partir del código
+# etiquetado, no en la máquina de quien publica: así lo que se descarga siempre
+# corresponde exactamente a ese tag.
+#
+#   git tag -a v1.0.0 -m "Primera version publica"
+#   git push origin v1.0.0
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+# Necesario para que `gh release create` pueda escribir en el repo.
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      # construir_exe.bat crea el venv si no existe, pero lo haría con el `py`
+      # del runner, que no tiene por qué ser el Python de arriba. Creándolo
+      # aquí, el script lo encuentra hecho y se construye con este intérprete.
+      - name: Preparar el venv con este Python
+        run: python -m venv .venv
+
+      - name: Construir el .exe
+        shell: cmd
+        run: construir_exe.bat
+
+      - name: Comprobar que el binario arranca
+        run: .\dist\word2pdf.exe --help
+
+      # Añade --draft si prefieres revisar el release antes de que sea visible.
+      - name: Publicar el release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/word2pdf.exe \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes
