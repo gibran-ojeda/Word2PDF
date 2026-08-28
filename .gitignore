@@ -3,13 +3,15 @@ build/
 *.spec
 __pycache__/
 
-# El ejecutable pesa ~38 MB: se reconstruye con construir_exe.bat.
-# Si prefieres versionarlo, borra esta linea.
+# El ejecutable pesa ~38 MB: se construye con construir_exe.bat o se baja
+# de Releases. Si prefieres versionarlo, borra esta linea.
 dist/
-
-# Documentos de prueba: pesan cientos de MB, no deben entrar al repo.
-word-test/
 
 # Entorno virtual (se recrea con: py -3 -m venv .venv)
 .venv/
 venv/
+
+# De word-test solo se versiona el documento sintetico: cualquier otro Word
+# que dejes ahi para probar se queda fuera, junto con los PDF que genere.
+word-test/*
+!word-test/documento-de-prueba.docx

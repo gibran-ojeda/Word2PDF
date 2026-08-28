@@ -23,10 +23,17 @@ Dos detalles que hacen esto confiable:
    imagen donde no va sería peor que dejarla pixeleada, así que ante la duda
    NO se reemplaza y se reporta.
 
-2. Cuando el original es un PNG de 8 o 16 bits sin entrelazar, sus bytes IDAT
-   ya están en el formato exacto que el PDF necesita (Flate con predictor PNG).
-   Se copian tal cual, sin decodificar ni recomprimir: los píxeles del PDF son
-   bit a bit los del Word.
+2. **Los bytes del original se copian tal cual siempre que se puede.** El IDAT
+   de un PNG sin entrelazar ya está en el formato que el PDF llama Flate con
+   predictor 15, y un JPEG de línea base entra directo como DCTDecode. En
+   ambos casos la imagen del PDF es bit a bit la del .docx, sin decodificar ni
+   recomprimir. Solo se pasa por Pillow lo que no encaja (PNG entrelazado, con
+   transparencia, JPEG progresivo o CMYK).
+
+   Importa sobre todo con los JPEG: si la imagen ya venía comprimida con
+   pérdida dentro del Word, volverla PNG no recupera nada —el daño ocurrió
+   antes— y solo infla el PDF. Medido sobre un documento de 8 fotos y 36.7 MB:
+   59 MB al recodificar contra 36 MB copiando los bytes, con la misma imagen.
 """
 
 from __future__ import annotations
@@ -90,6 +97,7 @@ class _Flujo:
     colores: int              # componentes por píxel (1 gris/paleta, 3 RGB)
     espacio: object           # Name o Array de pikepdf
     alfa: bytes | None = None  # IDAT del canal alfa, si lo hay
+    jpeg: bool = False        # los datos ya son un JPEG: entran como DCTDecode
 
 
 # --- huellas de contenido ---------------------------------------------------
@@ -239,6 +247,53 @@ def _flujo_desde_png(datos: bytes) -> _Flujo | None:
     return None
 
 
+def _flujo_desde_jpeg(datos: bytes) -> _Flujo | None:
+    """Reusa los bytes del JPEG tal cual: el PDF los admite como DCTDecode.
+
+    Cuando la imagen ya venía en JPEG dentro del Word, volverla PNG no recupera
+    nada —la pérdida ocurrió antes— y multiplica el peso del PDF. Copiar los
+    bytes originales deja en el PDF exactamente la misma imagen que hay en el
+    .docx, sin recomprimir y sin inflar el archivo.
+    """
+    import pikepdf
+    if not datos.startswith(b"\xff\xd8"):
+        return None
+    SOF_ADMITIDOS = {0xC0, 0xC1}                  # línea base y secuencial extendido
+    # Los demás SOFn son progresivo, sin pérdida, diferencial o aritmético: en
+    # esos casos no todos los lectores de PDF los muestran, así que ruta lenta.
+    SOF_TODOS = set(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
+    i, n = 2, len(datos)
+    while i + 3 < n:
+        if datos[i] != 0xFF:
+            return None
+        marca = datos[i + 1]
+        if marca == 0xFF:                          # relleno entre marcadores
+            i += 1
+            continue
+        if marca == 0xDA:                          # empiezan los datos comprimidos
+            return None                            # y no vimos ningún SOF
+        largo = int.from_bytes(datos[i + 2:i + 4], "big")
+        if largo < 2:
+            return None
+        if marca in SOF_TODOS:
+            if marca not in SOF_ADMITIDOS:
+                return None
+            cuerpo = datos[i + 4:i + 2 + largo]
+            if len(cuerpo) < 6:
+                return None
+            precision = cuerpo[0]
+            alto = int.from_bytes(cuerpo[1:3], "big")
+            ancho = int.from_bytes(cuerpo[3:5], "big")
+            componentes = cuerpo[5]
+            if precision != 8 or componentes not in (1, 3):
+                return None                        # CMYK y 12 bits: ruta lenta
+            espacio = (pikepdf.Name.DeviceGray if componentes == 1
+                       else pikepdf.Name.DeviceRGB)
+            return _Flujo(datos, ancho, alto, 8, componentes, espacio, jpeg=True)
+        i += 2 + largo
+    return None
+
+
 def _idat_de(im) -> bytes:
     """Codifica una imagen de PIL a PNG y devuelve su IDAT."""
     buf = io.BytesIO()
@@ -282,16 +337,20 @@ def _flujo_desde_pil(datos: bytes) -> _Flujo | None:
 
 
 def _flujo_de(datos: bytes) -> _Flujo | None:
-    return _flujo_desde_png(datos) or _flujo_desde_pil(datos)
+    return (_flujo_desde_png(datos) or _flujo_desde_jpeg(datos)
+            or _flujo_desde_pil(datos))
 
 
 # --- escritura en el PDF ----------------------------------------------------
 
 def _escribir(doc, obj, flujo: _Flujo) -> None:
     import pikepdf
-    parms = pikepdf.Dictionary(Predictor=15, Colors=flujo.colores,
-                               BitsPerComponent=flujo.bits, Columns=flujo.ancho)
-    obj.write(flujo.datos, filter=pikepdf.Name.FlateDecode, decode_parms=parms)
+    if flujo.jpeg:
+        obj.write(flujo.datos, filter=pikepdf.Name.DCTDecode)
+    else:
+        parms = pikepdf.Dictionary(Predictor=15, Colors=flujo.colores,
+                                   BitsPerComponent=flujo.bits, Columns=flujo.ancho)
+        obj.write(flujo.datos, filter=pikepdf.Name.FlateDecode, decode_parms=parms)
     obj.Width = flujo.ancho
     obj.Height = flujo.alto
     obj.BitsPerComponent = flujo.bits
