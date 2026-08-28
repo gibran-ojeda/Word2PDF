@@ -1,109 +1,121 @@
 # Word2PDF
 
-Convierte a PDF todos los documentos de Word de una carpeta **sin degradar las
-imágenes**.
+Convert every Word document in a folder to PDF **without degrading the images**.
 
-## De dónde salió
+*[Leer en español](README.es.md)*
 
-De entregar bitácoras de evidencia: documentos con decenas de capturas de
-pantalla donde el PDF tiene que verse igual que el Word. Las capturas salían
-borrosas al hacer zoom, y no era cuestión de ajustar bien la exportación: Word
-**siempre** remuestrea las imágenes a 220 ppp y las recomprime a JPEG, y su
-automatización no expone ninguna opción para desactivarlo.
+[![Latest release](https://img.shields.io/github/v/release/gibran-ojeda/Word2PDF?label=release)](https://github.com/gibran-ojeda/Word2PDF/releases/latest)
 
-## Qué hace
+**[Download `word2pdf.exe`](https://github.com/gibran-ojeda/Word2PDF/releases/latest/download/word2pdf.exe)** — one file, no Python, nothing to install.
 
-Deja que Word arme el PDF —así la paginación es exactamente la que ves en
-Word— y después le devuelve las imágenes originales del `.docx`.
+## Where it came from
 
-![Comparación de una tabla](docs/comparacion-tabla.png)
+From delivering evidence logbooks: documents with dozens of screenshots where
+the PDF has to look exactly like the Word file. The screenshots came out blurry
+when zoomed in, and it was not a matter of picking better export settings —
+Word **always** downsamples images to 220 dpi and recompresses them to JPEG,
+and its automation API exposes no option to turn that off.
 
-Los bytes se copian tal cual siempre que se puede: el IDAT de un PNG ya está en
-el formato que el PDF llama Flate con predictor 15, y un JPEG de línea base
-entra directo como DCTDecode. La imagen del PDF queda bit a bit igual a la del
-Word, sin decodificar ni recomprimir.
+## What it does
 
-![Comparación de una consola](docs/comparacion-consola.png)
+It lets Word build the PDF — so the pagination is exactly the one you see in
+Word — and then puts the original images from the `.docx` back into it.
 
-Cada imagen se empareja con su original **por contenido, no por orden**: una
-huella de 32x32 preselecciona candidatos y una comparación de 256x256 confirma.
-En un documento de evidencias hay muchas capturas casi iguales, y poner una
-donde no va sería peor que dejarla pixeleada, así que ante la duda no se
-reemplaza y se reporta.
+![Same table, before and after](docs/comparison-table.png)
 
-Medido sobre `word-test\documento-de-prueba.docx`, que viene en el repo:
+The bytes are copied verbatim whenever possible: a PNG's IDAT is already in the
+format PDF calls Flate with predictor 15, and a baseline JPEG goes straight in
+as DCTDecode. The image in the PDF ends up bit-for-bit identical to the one
+inside the Word file, never decoded and never recompressed.
 
-| | Imágenes en el PDF | Compresión | Peso |
+![Same console output, before and after](docs/comparison-console.png)
+
+On a dark background the JPEG artifacts are the most visible, as halos around
+the letters.
+
+Each image is matched to its original **by content, not by position**: a 32x32
+fingerprint shortlists candidates and a 256x256 comparison confirms the winner.
+An evidence document contains many nearly identical screenshots, and putting one
+where it does not belong would be worse than leaving it pixelated — so when in
+doubt it is left alone and reported.
+
+Measured on `word-test/documento-de-prueba.docx`, included in this repo:
+
+| | Images in the PDF | Compression | Size |
 |---|---|---|---|
-| Word tal cual | 1210x680 px | JPEG | 738 KB |
-| **Word2PDF** | **1920x1080 px** | **sin pérdida** | **781 KB** |
+| Word as-is | 1210x680 px | JPEG | 738 KB |
+| **Word2PDF** | **1920x1080 px** | **lossless** | **781 KB** |
 
-Sobre un caso real de 127 MB con 304 capturas: 32.4 MB degradado contra
-119.4 MB intacto. El PDF pesa más, y es intencional.
+On a real 127 MB document with 304 screenshots: 32.4 MB degraded against
+119.4 MB intact. The PDF is much heavier, and that is the whole point.
 
-Si tienes **LibreOffice** instalado se usa como motor y nada de esto hace falta:
-exporta sin pérdida de entrada. Word es el respaldo cuando no está.
+If **LibreOffice** is installed it is used as the engine and none of the above
+is needed: it exports losslessly to begin with. Word is the fallback when
+LibreOffice is not there.
 
-## Cómo se ejecuta
+## How to run it
 
-### Con el ejecutable
+> The command line and the prompts are in Spanish, since that is the language
+> this tool was written for. The table below translates every option.
 
-`word2pdf.exe` no necesita Python ni instalar nada; se descarga de *Releases* o
-se construye con `construir_exe.bat`.
+### With the executable
 
-**Doble clic** → abre una consola, pregunta la carpeta con el explorador,
-pregunta si incluir subcarpetas y si verificar la calidad, informa documento por
-documento y la ventana se cierra sola a los 3 segundos. Si algo falló, espera a
-que presiones Enter. También acepta que le arrastres una carpeta encima.
+Download it from [Releases](https://github.com/gibran-ojeda/Word2PDF/releases/latest)
+or build it with `construir_exe.bat`.
 
-Desde una terminal se comporta como cualquier programa de línea de comandos:
+**Double-click** it and a console opens: it asks for the folder through the
+Windows file picker, asks whether to include subfolders and whether to verify
+image quality, reports document by document, and closes itself 3 seconds after
+finishing. If something failed it waits for you to press Enter instead. You can
+also drop a folder onto it.
+
+From a terminal it behaves like any command line program:
 
 ```bat
-word2pdf.exe "C:\ruta\a\la\carpeta" --recursive --verificar
+word2pdf.exe "C:\path\to\the\folder" --recursive --verificar
 ```
 
-Va sin firmar, así que la primera vez Windows SmartScreen avisa: *Más
-información* → *Ejecutar de todas formas*.
+It is unsigned, so the first time Windows SmartScreen will warn you:
+*More info* → *Run anyway*.
 
-### Desde el código
+### From source
 
-Hace falta **Python 3.10 o más nuevo** y **LibreOffice o Word**:
+You need **Python 3.10 or newer** and **LibreOffice or Word**:
 
 ```bat
 py -3 -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-python word2pdf.py "C:\ruta\a\la\carpeta" --verificar
+python word2pdf.py "C:\path\to\the\folder" --verificar
 ```
 
-En Linux o macOS, `python3 -m venv .venv && source .venv/bin/activate`.
+On Linux or macOS, `python3 -m venv .venv && source .venv/bin/activate`.
 
-### Opciones
+### Options
 
-| Opción | Para qué |
+| Option | What it does |
 |---|---|
-| `-o, --salida` | carpeta destino (por omisión, la misma de entrada) |
-| `-r, --recursive` | incluir subcarpetas, replicando la estructura |
-| `--verificar` | revisar el PDF y avisar si alguna imagen perdió calidad |
-| `--engine word` | forzar Word aunque haya LibreOffice |
-| `--sin-restaurar` | no devolver las imágenes originales al PDF |
-| `--sobrescribir` | rehacer PDFs que ya existan y estén al día |
-| `--timeout N` | segundos máximos por documento (por omisión 1800) |
+| `-o, --salida` | output folder (defaults to the input one) |
+| `-r, --recursive` | include subfolders, mirroring the structure |
+| `--verificar` | inspect the PDF and report any image that lost quality |
+| `--engine word` | force Word even if LibreOffice is installed |
+| `--sin-restaurar` | do not put the original images back into the PDF |
+| `--sobrescribir` | redo PDFs that already exist and are up to date |
+| `--timeout N` | seconds allowed per document (1800 by default) |
 
-Procesa `.docx`, `.doc`, `.docm`, `.dotx`, `.rtf` y `.odt`, e ignora los
-temporales `~$...` que deja Word abierto.
+It processes `.docx`, `.doc`, `.docm`, `.dotx`, `.rtf` and `.odt`, and skips the
+`~$...` temporary files Word leaves behind while a document is open.
 
-## Publicar una versión
+## Publishing a release
 
-Empujar una etiqueta basta: `.github/workflows/release.yml` construye el
-binario en un Windows limpio, a partir del código etiquetado, y lo adjunta al
-release.
+Pushing a tag is enough: `.github/workflows/release.yml` builds the binary on a
+clean Windows runner, from the tagged source, and attaches it to the release.
 
 ```bat
-git tag -a v1.0.0 -m "Primera version publica"
+git tag -a v1.0.0 -m "First public version"
 git push origin v1.0.0
 ```
 
-## Licencia
+## License
 
-MIT. Ver [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
