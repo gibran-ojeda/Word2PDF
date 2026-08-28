@@ -1,0 +1,11 @@
+# Restos de PyInstaller
+build/
+*.spec
+__pycache__/
+
+# El ejecutable pesa ~38 MB: se reconstruye con construir_exe.bat.
+# Si prefieres versionarlo, borra esta linea.
+dist/
+
+# Documentos de prueba: pesan cientos de MB, no deben entrar al repo.
+word-test/
