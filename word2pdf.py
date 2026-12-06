@@ -210,6 +210,7 @@ def convertir_word(archivos: list[Path], entrada: Path, salida: Path,
     try:
         import win32com.client as com
         import pythoncom
+        import pywintypes
     except ImportError:
         raise ErrorDeMotor("El motor 'word' necesita pywin32:  pip install pywin32")
 
@@ -249,11 +250,23 @@ def convertir_word(archivos: list[Path], entrada: Path, salida: Path,
                 resultado = f"Word: {exc}"
             finally:
                 if doc is not None:
-                    doc.Close(SaveChanges=0)
+                    try:
+                        doc.Close(SaveChanges=0)
+                    except pywintypes.com_error as exc:
+                        print(
+                            f"Advertencia: Word desconectó el documento antes de "
+                            f"cerrarlo ({exc}).",
+                            file=sys.stderr,
+                        )
             yield archivo, resultado
     finally:
-        app.Quit()
-        pythoncom.CoUninitialize()
+        try:
+            app.Quit()
+        except pywintypes.com_error as exc:
+            print(f"Advertencia: no pude cerrar la instancia de Word ({exc}).",
+                  file=sys.stderr)
+        finally:
+            pythoncom.CoUninitialize()
 
 
 # --- Verificación de calidad ------------------------------------------------
