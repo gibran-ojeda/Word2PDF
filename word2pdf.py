@@ -210,11 +210,13 @@ def convertir_word(archivos: list[Path], entrada: Path, salida: Path,
     try:
         import win32com.client as com
         import pythoncom
+        import pywintypes
     except ImportError:
         raise ErrorDeMotor("El motor 'word' necesita pywin32:  pip install pywin32")
 
     WD_PDF = 17
     WD_PARA_IMPRESION = 0          # wdExportOptimizeForPrint: no reduce imágenes
+    WD_EXPORT_CREATE_HEADING_BOOKMARKS = 1  # wdExportCreateHeadingBookmarks
     pythoncom.CoInitialize()
     try:
         app = com.DispatchEx("Word.Application")
@@ -241,17 +243,30 @@ def convertir_word(archivos: list[Path], entrada: Path, salida: Path,
                     ExportFormat=WD_PDF,
                     OptimizeFor=WD_PARA_IMPRESION,
                     BitmapMissingFonts=False,
+                    CreateBookmarks=WD_EXPORT_CREATE_HEADING_BOOKMARKS,
                 )
                 resultado: Path | str = destino if destino.exists() else "Word no generó el PDF"
             except Exception as exc:                     # noqa: BLE001
                 resultado = f"Word: {exc}"
             finally:
                 if doc is not None:
-                    doc.Close(SaveChanges=0)
+                    try:
+                        doc.Close(SaveChanges=0)
+                    except pywintypes.com_error as exc:
+                        print(
+                            f"Advertencia: Word desconectó el documento antes de "
+                            f"cerrarlo ({exc}).",
+                            file=sys.stderr,
+                        )
             yield archivo, resultado
     finally:
-        app.Quit()
-        pythoncom.CoUninitialize()
+        try:
+            app.Quit()
+        except pywintypes.com_error as exc:
+            print(f"Advertencia: no pude cerrar la instancia de Word ({exc}).",
+                  file=sys.stderr)
+        finally:
+            pythoncom.CoUninitialize()
 
 
 # --- Verificación de calidad ------------------------------------------------
