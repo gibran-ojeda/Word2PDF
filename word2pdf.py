@@ -215,6 +215,7 @@ def convertir_word(archivos: list[Path], entrada: Path, salida: Path,
 
     WD_PDF = 17
     WD_PARA_IMPRESION = 0          # wdExportOptimizeForPrint: no reduce imágenes
+    WD_EXPORT_CREATE_HEADING_BOOKMARKS = 1  # wdExportCreateHeadingBookmarks
     pythoncom.CoInitialize()
     try:
         app = com.DispatchEx("Word.Application")
@@ -241,6 +242,7 @@ def convertir_word(archivos: list[Path], entrada: Path, salida: Path,
                     ExportFormat=WD_PDF,
                     OptimizeFor=WD_PARA_IMPRESION,
                     BitmapMissingFonts=False,
+                    CreateBookmarks=WD_EXPORT_CREATE_HEADING_BOOKMARKS,
                 )
                 resultado: Path | str = destino if destino.exists() else "Word no generó el PDF"
             except Exception as exc:                     # noqa: BLE001
